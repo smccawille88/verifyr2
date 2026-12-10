@@ -3,15 +3,15 @@
 #' \code{list_folder_files} List files that exist in two folders with a specific
 #' name pattern
 #'
+#' Office lock and temporary files (names starting with "~$" or ".~lock.")
+#' are left out, since they are not real outputs and cannot be compared.
+#'
 #' @param folder1 character, giving the the full file path and name of the
 #'                folder where first files are stored (required)
 #' @param folder2 character, giving the the full file path and name of the
 #'                folder where second new files are stored (required)
 #' @param pattern character, limit the files to be listed to contain a
 #'                specific pattern (optional)
-#'
-#' Office lock and temporary files (names starting with "~$" or ".~lock.")
-#' are left out, since they are not real outputs and cannot be compared.
 #'
 #' @return Returns a tibble, \code{selected_files} with 2 columns \code{file1},
 #'                 \code{file2}

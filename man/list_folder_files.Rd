@@ -14,10 +14,7 @@ folder where first files are stored (required)}
 folder where second new files are stored (required)}
 
 \item{pattern}{character, limit the files to be listed to contain a
-               specific pattern (optional)
-
-Office lock and temporary files (names starting with "~$" or ".~lock.")
-are left out, since they are not real outputs and cannot be compared.}
+specific pattern (optional)}
 }
 \value{
 Returns a tibble, \code{selected_files} with 2 columns \code{file1},
@@ -26,6 +23,10 @@ Returns a tibble, \code{selected_files} with 2 columns \code{file1},
 \description{
 \code{list_folder_files} List files that exist in two folders with a specific
 name pattern
+}
+\details{
+Office lock and temporary files (names starting with "~$" or ".~lock.")
+are left out, since they are not real outputs and cannot be compared.
 }
 \examples{
 
