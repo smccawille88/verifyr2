@@ -14,7 +14,10 @@ folder where first files are stored (required)}
 folder where second new files are stored (required)}
 
 \item{pattern}{character, limit the files to be listed to contain a
-specific pattern (optional)}
+               specific pattern (optional)
+
+Office lock and temporary files (names starting with "~$" or ".~lock.")
+are left out, since they are not real outputs and cannot be compared.}
 }
 \value{
 Returns a tibble, \code{selected_files} with 2 columns \code{file1},
