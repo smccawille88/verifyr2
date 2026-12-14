@@ -103,6 +103,7 @@ div.custom-img-diffobj-display-wrapper {
 }
 
 .custom-img-colour-table {
+  width: auto !important;
   border-collapse: collapse;
   margin-top: 6px;
   font-size: 12px;
@@ -121,8 +122,8 @@ div.custom-img-diffobj-display-wrapper {
   font-family: inherit;
 }
 
-.custom-img-colour-swap {
-  background: #fff4e5;
+.custom-img-colour-swap td {
+  background: #fff4e5 !important;
 }
 
 .custom-img-colour-swatch {
