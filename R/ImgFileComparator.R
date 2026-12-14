@@ -109,7 +109,9 @@ ImgFileComparator <- R6::R6Class(
     #' details and generating the difference highlight image in case differences
     #' are found. If the 'generic.images_text' option is enabled, the text
     #' inside the changed images is read with OCR and the text differences are
-    #' shown below the images.
+    #' shown below the images. If the 'generic.images_colour' option is
+    #' enabled and the main colours of a changed image have swapped places, a
+    #' colour change table is shown below the images.
     #'
     #' @param config configuration values
     #' @param omit   string pattern to omit from the image text comparison
@@ -153,6 +155,21 @@ ImgFileComparator <- R6::R6Class(
         )
       }
 
+      # Swapped colour check is only done for changed images, and the colour
+      # change table is only shown when a swap is detected.
+      if (!is.null(image3_base64) && image_colour_enabled(config)) {
+        self$vrf_add_debug("Checking image for swapped colours")
+        changes <- image_colour_changes(self$image1_raw, self$image2_raw)
+        swap    <- detect_colour_swap(changes)
+
+        if (!is.null(swap)) {
+          contents <- htmltools::tagList(
+            contents,
+            self$vrf_render_colour_swap(changes, swap)
+          )
+        }
+      }
+
       result <- list(
         type     = "image",
         contents = contents
@@ -186,6 +203,57 @@ ImgFileComparator <- R6::R6Class(
 
       self$vrf_close_debug()
       result
+    },
+
+    #' @description
+    #' Method for rendering the swapped colour note and the colour change
+    #' table (largest colour changes between the two images).
+    #'
+    #' @param changes colour changes from image_colour_changes()
+    #' @param swap    swapped colour pair from detect_colour_swap()
+    #'
+    vrf_render_colour_swap = function(changes, swap) {
+      swatch <- function(colour) {
+        htmltools::tags$span(
+          class = "custom-img-colour-swatch",
+          style = paste0("background:", colour, ";")
+        )
+      }
+
+      top   <- utils::head(changes, 4)
+      total <- sum(changes$pixels)
+
+      rows <- lapply(seq_len(nrow(top)), function(index) {
+        htmltools::tags$tr(
+          class = if (index <= 2) "custom-img-colour-swap" else NULL,
+          htmltools::tags$td(swatch(top$from[index]), top$from[index]),
+          htmltools::tags$td("to"),
+          htmltools::tags$td(swatch(top$to[index]), top$to[index]),
+          htmltools::tags$td(format(top$pixels[index], big.mark = ",")),
+          htmltools::tags$td(sprintf("%.0f%%", 100 * top$pixels[index] / total))
+        )
+      })
+
+      htmltools::tags$div(
+        class = "custom-img-colour",
+        htmltools::tags$p(
+          htmltools::tags$strong("Image colours appear swapped "),
+          paste0("(", colour_swap_label(swap), "). "),
+          "The two main colours have traded places, so the curves or bars ",
+          "may be assigned to the wrong groups. Check against the legend."
+        ),
+        htmltools::tags$table(
+          class = "custom-img-colour-table",
+          htmltools::tags$tr(
+            htmltools::tags$th("Version 1 colour"),
+            htmltools::tags$th(""),
+            htmltools::tags$th("Version 2 colour"),
+            htmltools::tags$th("Pixels"),
+            htmltools::tags$th("Share")
+          ),
+          rows
+        )
+      )
     },
 
     #' @description
@@ -400,6 +468,128 @@ fix_ocr_numbers <- function(line) {
   })
 
   line
+}
+
+# Compare the colours of the changed pixels between two raw images. Only
+# coloured (saturated) pixels are used, so background, axes and text in
+# white, grey or black are left out. Colours are grouped into bins so that
+# small anti-aliasing differences fall together. Returns a data frame of
+# colour changes (from, to, pixels) sorted by pixel count, or NULL if the
+# images have different sizes or no coloured pixels changed.
+image_colour_changes <- function(raw1, raw2) {
+  image1 <- magick::image_read(raw1)
+  image2 <- magick::image_read(raw2)
+
+  info1 <- magick::image_info(image1)
+  info2 <- magick::image_info(image2)
+
+  if (info1$width != info2$width || info1$height != info2$height) {
+    return(NULL)
+  }
+
+  pixels1 <- image_rgb_matrix(image1)
+  pixels2 <- image_rgb_matrix(image2)
+
+  changed <- rowSums(abs(pixels1 - pixels2)) > 60
+  keep    <- changed & is_coloured(pixels1) & is_coloured(pixels2)
+
+  if (!any(keep)) {
+    return(NULL)
+  }
+
+  from   <- colour_bin(pixels1[keep, , drop = FALSE])
+  to     <- colour_bin(pixels2[keep, , drop = FALSE])
+  counts <- sort(table(paste(from, to)), decreasing = TRUE)
+  pairs  <- strsplit(names(counts), " ", fixed = TRUE)
+
+  data.frame(
+    from   = vapply(pairs, `[`, character(1), 1),
+    to     = vapply(pairs, `[`, character(1), 2),
+    pixels = as.integer(counts),
+    stringsAsFactors = FALSE
+  )
+}
+
+# Detect a colour swap: the two largest colour changes mirror each other
+# (A to B and B to A), are about the same size and are clearly larger than the
+# next change (smaller changes are mostly anti-aliased line edges). Returns the
+# swapped colour pair or NULL.
+detect_colour_swap <- function(changes) {
+  if (is.null(changes) || nrow(changes) < 2) {
+    return(NULL)
+  }
+
+  first  <- changes[1, ]
+  second <- changes[2, ]
+  third  <- if (nrow(changes) >= 3) changes$pixels[3] else 0
+
+  mirrored <- first$from == second$to && first$to == second$from
+  balanced <- min(first$pixels, second$pixels) /
+    max(first$pixels, second$pixels) > 0.8
+  dominant <- min(first$pixels, second$pixels) > 3 * third
+
+  if (mirrored && balanced && dominant) {
+    return(c(first$from, first$to))
+  }
+
+  NULL
+}
+
+# Readable label for a swapped colour pair, e.g. "blue and red". Falls back
+# to the colour codes when both colours get the same name.
+colour_swap_label <- function(swap) {
+  names <- vapply(swap, colour_name, character(1), USE.NAMES = FALSE)
+
+  if (names[1] == names[2]) {
+    names <- swap
+  }
+
+  paste(names, collapse = " and ")
+}
+
+# Basic colour name for a colour code based on its hue.
+colour_name <- function(colour) {
+  hsv <- grDevices::rgb2hsv(grDevices::col2rgb(colour))[, 1]
+
+  if (hsv[["s"]] < 0.25) {
+    return("grey")
+  }
+
+  hue    <- hsv[["h"]] * 360
+  limits <- c(15, 45, 70, 170, 200, 260, 290, 335, 360)
+  names  <- c(
+    "red", "orange", "yellow", "green", "cyan",
+    "blue", "purple", "pink", "red"
+  )
+
+  names[which(hue <= limits)[1]]
+}
+
+# Image pixels as a matrix with one row per pixel and red, green and blue
+# columns (0 to 255).
+image_rgb_matrix <- function(image) {
+  pixels <- as.integer(magick::image_data(image, "rgb"))
+  dim(pixels) <- c(prod(dim(pixels)[1:2]), 3)
+
+  pixels
+}
+
+# Whether the pixels are coloured rather than white, grey or black.
+is_coloured <- function(pixels) {
+  high <- pmax(pixels[, 1], pixels[, 2], pixels[, 3])
+  low  <- pmin(pixels[, 1], pixels[, 2], pixels[, 3])
+
+  (high - low) > 60
+}
+
+# Group pixel colours into bins of 32 per channel, returned as colour codes.
+colour_bin <- function(pixels) {
+  binned <- pmin(round(pixels / 32) * 32, 255)
+
+  grDevices::rgb(
+    binned[, 1], binned[, 2], binned[, 3],
+    maxColorValue = 255
+  )
 }
 
 # Remove the lines matching the omit pattern (if given).

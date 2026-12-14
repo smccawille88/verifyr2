@@ -555,3 +555,135 @@ test_that("OCR text lines are cleaned from symbols and misread numbers", {
     "Overall survival"
   ))
 })
+
+################################################################################
+# Swapped colour check for embedded images (generic.images_colour option)
+################################################################################
+
+# Create a png (raw) with two coloured horizontal bands on white background.
+colour_bands_png <- function(top, bottom) {
+  pixels <- array(1, dim = c(40, 60, 3))
+
+  for (channel in 1:3) {
+    pixels[5:10, 5:55, channel]  <- grDevices::col2rgb(top)[channel] / 255
+    pixels[25:30, 5:55, channel] <- grDevices::col2rgb(bottom)[channel] / 255
+  }
+
+  magick::image_write(magick::image_read(pixels), format = "png")
+}
+
+# Write an RTF file with the given png embedded as hex data.
+colour_bands_rtf <- function(png) {
+  file <- tempfile(fileext = ".rtf")
+
+  writeLines(c(
+    "{\\rtf1\\ansi",
+    "\\pard Figure 1\\par",
+    paste0(
+      "{\\pict\\pngblip\\picw60\\pich40 ",
+      paste(as.character(png), collapse = ""),
+      "}"
+    ),
+    "}"
+  ), file)
+
+  file
+}
+
+test_that("Detects swapped colours between two images", {
+  testthat::skip_if_not_installed("magick")
+
+  image1 <- colour_bands_png("#1f4e9e", "#c0392b")
+  image2 <- colour_bands_png("#c0392b", "#1f4e9e")
+
+  swap <- detect_colour_swap(image_colour_changes(image1, image2))
+
+  expect_equal(colour_swap_label(swap), "blue and red")
+})
+
+test_that("Does not report a swap when only one colour changes", {
+  testthat::skip_if_not_installed("magick")
+
+  image1 <- colour_bands_png("#1f4e9e", "#c0392b")
+  image2 <- colour_bands_png("#1f4e9e", "#2e8b57")
+
+  expect_null(detect_colour_swap(image_colour_changes(image1, image2)))
+})
+
+test_that("Does not report a swap for identical colours", {
+  testthat::skip_if_not_installed("magick")
+
+  image1 <- colour_bands_png("#1f4e9e", "#c0392b")
+
+  expect_null(image_colour_changes(image1, image1))
+  expect_null(detect_colour_swap(NULL))
+})
+
+test_that("Gives basic colour names", {
+  colours <- c("#C04020", "#2040A0", "#20A040", "#808080")
+
+  expect_equal(
+    vapply(colours, colour_name, character(1), USE.NAMES = FALSE),
+    c("red", "blue", "green", "grey")
+  )
+  expect_equal(
+    colour_swap_label(c("#2040A0", "#3050B0")),
+    "#2040A0 and #3050B0"
+  )
+})
+
+test_that(paste(
+  "Returns swapped colours in summary for embedded images",
+  "when swapped colour check is enabled"
+), {
+  testthat::skip_if_not_installed("magick")
+
+  file1 <- colour_bands_rtf(colour_bands_png("#1f4e9e", "#c0392b"))
+  file2 <- colour_bands_rtf(colour_bands_png("#c0392b", "#1f4e9e"))
+  on.exit(unlink(c(file1, file2)))
+
+  config_local <- Config$new(FALSE)
+  config_local$set("generic.images_colour", "yes")
+
+  comparator <- create_comparator(file1, file2)
+  result     <- comparator$vrf_summary(config = config_local)
+
+  expect_equal(result, paste(
+    "No differences.",
+    "1/1 embedded images have differences.",
+    "Image 1: colours appear swapped (blue and red)."
+  ))
+
+  details <- comparator$vrf_details(config = config_local)
+  image   <- as.character(details[[length(details)]]$contents)
+
+  expect_true(grepl("Image colours appear swapped", image, fixed = TRUE))
+})
+
+test_that("Does not check for swapped colours when the option is disabled", {
+  testthat::skip_if_not_installed("magick")
+
+  file1 <- colour_bands_rtf(colour_bands_png("#1f4e9e", "#c0392b"))
+  file2 <- colour_bands_rtf(colour_bands_png("#c0392b", "#1f4e9e"))
+  on.exit(unlink(c(file1, file2)))
+
+  comparator <- create_comparator(file1, file2)
+  result     <- comparator$vrf_summary(config = config)
+
+  expect_equal(result, paste(
+    "No differences.",
+    "1/1 embedded images have differences."
+  ))
+})
+
+test_that("Swapped colour check option is locked to 'no' without magick", {
+  local_mocked_bindings(
+    check_magick_available = function() FALSE
+  )
+
+  config_local <- Config$new(FALSE)
+  schema_item  <- config_local$get_schema_item("generic.images_colour")
+
+  expect_equal(config_local$get("generic.images_colour"), "no")
+  expect_equal(schema_item$options, "no")
+})

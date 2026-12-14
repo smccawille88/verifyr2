@@ -14,6 +14,7 @@
     "folder2_select": 0,
     "generic.debug": "no",
     "generic.images": "yes",
+    "generic.images_colour": "no",
     "generic.images_text": "no",
     "generic.level": "word",
     "generic.spaces": "no",

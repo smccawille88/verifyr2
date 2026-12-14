@@ -42,6 +42,14 @@ generic_images_text_desc <- paste0(
   "stylised text, so the image highlight remains the primary check."
 )
 
+generic_images_colour_desc <- paste0(
+  "Option to define whether changed images should be checked for swapped ",
+  "colours, e.g. Kaplan-Meier curves where the treatment arm colours have ",
+  "traded places while the legend stays the same. When the two main colour ",
+  "changes mirror each other, the summary reports the swap and the details ",
+  "show a colour change table. Requires the 'magick' package."
+)
+
 rtf_header_footer_desc <- paste0(
   "Option to define whether the RTF page header and footer text (e.g. ",
   "titles, footnotes, program paths and run dates) should be included in ",
@@ -127,6 +135,16 @@ image_text_enabled <- function(config) {
 
   value <- config$get("generic.images_text")
   !is.null(value) && "yes" == value && check_tesseract_available()
+}
+
+# Whether the swapped colour check for images is enabled and available.
+image_colour_enabled <- function(config) {
+  if (is.null(config)) {
+    return(FALSE)
+  }
+
+  value <- config$get("generic.images_colour")
+  !is.null(value) && "yes" == value && check_magick_available()
 }
 
 check_pdftools_available <- function() {
@@ -304,6 +322,13 @@ Config <- R6::R6Class(
             reload  = TRUE,
             desc    = generic_images_text_desc
           ),
+          images_colour = list(
+            title   = "Detect swapped colours in images",
+            options = c("yes", "no"),
+            default = "no",
+            reload  = TRUE,
+            desc    = generic_images_colour_desc
+          ),
           debug = list(
             title   = "Debugging enabled",
             options = c("yes", "no"),
@@ -387,6 +412,16 @@ Config <- R6::R6Class(
           default = "no",
           reload  = TRUE,
           desc    = rtf_images_desc
+        )
+      }
+
+      if (!check_magick_available()) {
+        schema[["generic"]][["images_colour"]] <- list(
+          title   = "Detect swapped colours in images (missing magick library)",
+          options = c("no"),
+          default = "no",
+          reload  = TRUE,
+          desc    = generic_images_colour_desc
         )
       }
 

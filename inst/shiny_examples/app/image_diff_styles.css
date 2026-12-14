@@ -95,3 +95,41 @@ div.custom-img-diffobj-display-wrapper {
 .custom-img-diffobj-image-display > div > div {
     text-align: center;
 }
+
+/* Swapped colour check */
+.custom-img-colour {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.custom-img-colour-table {
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.custom-img-colour-table th,
+.custom-img-colour-table td {
+  padding: 4px 12px;
+  border-bottom: 1px solid #e5e5e5;
+  text-align: left;
+  font-family: monospace;
+}
+
+.custom-img-colour-table th {
+  background: #f3f3f3;
+  font-family: inherit;
+}
+
+.custom-img-colour-swap {
+  background: #fff4e5;
+}
+
+.custom-img-colour-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: middle;
+}

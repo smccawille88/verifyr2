@@ -91,6 +91,12 @@ the "Compare text in images (OCR)" option. OCR can misread small or stylised tex
 highlight remains the primary check. For more details on the package installation, see
 [tesseract package](https://github.com/ropensci/tesseract).
 
+Swapped colour check - reporting when the two main colours of a changed image have traded places
+(e.g. Kaplan-Meier curves where the treatment arm colours are swapped while the legend stays the same)
+- uses the `magick` library. The check is disabled by default and can be enabled with the "Detect
+swapped colours in images" option. A swap is reported when the two largest colour changes mirror each
+other (A to B and B to A) and clearly outweigh the rest; the details show the colour change table.
+
 ## RTF header and footer contents
 
 By default, only the RTF body content is compared, as `striprtf` leaves out the RTF page header and

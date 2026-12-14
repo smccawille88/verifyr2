@@ -3,6 +3,7 @@
 ## Improvements
 - Add option to include RTF page header and footer text (titles, footnotes) in the comparison.
 - Add optional OCR based text comparison for changed images (requires `tesseract`).
+- Add optional check for swapped colours in changed images (e.g. Kaplan-Meier curve colours trading places).
 - Leave out office lock files (`~$...`, `.~lock....`) from folder comparisons.
 
 ## Bug fixes

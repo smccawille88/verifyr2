@@ -105,6 +105,24 @@ TxtWithImagesFileComparator <- R6::R6Class(
                   " embedded images have text differences."
                 )
               }
+
+              # Optionally check the changed images for swapped colours (e.g.
+              # Kaplan-Meier curves where the arm colours have traded places).
+              if (image_colour_enabled(config)) {
+                for (index in changed) {
+                  swap <- detect_colour_swap(image_colour_changes(
+                    self$file1_images_raw[[index]],
+                    self$file2_images_raw[[index]]
+                  ))
+
+                  if (!is.null(swap)) {
+                    result_images <- paste0(
+                      result_images, " Image ", index,
+                      ": colours appear swapped (", colour_swap_label(swap), ")."
+                    )
+                  }
+                }
+              }
             }
           }
           result <- paste0(result, " ", result_images)
